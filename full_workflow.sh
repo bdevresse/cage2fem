@@ -11,7 +11,7 @@
 
 ########### SETTINGS ###########
 # First change the directory of the blender executable to your local blender installation!
-alias blender_exec='/Applications/Blender.app/Contents/MacOS/Blender'
+alias blender_exec='<dir_to_my_blender_executable>'
 # put blender file in "subdiv_fe/blender" --> note: set BLENDER_FILE variable without file format extension
 
 ####################################################################
