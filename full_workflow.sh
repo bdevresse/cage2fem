@@ -10,6 +10,8 @@
 ######################################################################################
 
 ########### SETTINGS ###########
+# First change the directory of the blender executable to your local blender installation!
+alias blender_exec='<dir_to_my_blender_executable>'
 # put blender file in "subdiv_fe/blender" --> note: set BLENDER_FILE variable without file format extension
 
 ####################################################################
@@ -29,7 +31,6 @@ export FEM_MODEL_OUT_FOLDER="out/${BLENDER_FILE}_output"
 mkdir $FEM_MODEL_OUT_FOLDER
 mkdir "examples/kratos_setup/${BLENDER_FILE}_model"
 export PY_SMB_KRATOS_FILE="examples/kratos_setup/${BLENDER_FILE}_model/${BLENDER_FILE}_mdpa_setup.py"
-alias blender_exec='/home/basti/Downloads/blender-4.5.4-linux-x64/blender'
 
 ### 1. ### blender file
 export OUT_FILE="blender/${BLENDER_FILE}_cage.json"
@@ -49,7 +50,7 @@ cp $MDPA_CAGE_FILE_ORIGIN $MDPA_CAGE_FILE_DEST
 # A
 # python scripts/build_fe_model.py $OUT_FILE "out/${BLENDER_FILE}_output" --mode uniform --level 3
 # B - pymeshlab -- h_ratio is the ratio for mean edge length of cage
-python scripts/build_fe_model.py $OUT_FILE "out/${BLENDER_FILE}_output" --mode remesh  --h-ratio 0.07
+python scripts/build_fe_model.py $OUT_FILE "out/${BLENDER_FILE}_output" --mode remesh  --h-ratio 0.5
 # B - "by hand"
 # python scripts/build_fe_model.py $OUT_FILE "out/${BLENDER_FILE}_output" --mode export-dense
 # remeshing
