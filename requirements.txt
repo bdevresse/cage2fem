@@ -1,0 +1,6 @@
+numpy
+scipy
+# optional
+pymeshlab      # automated isotropic remeshing (mode "remesh")
+meshio         # extra mesh formats for mode "from-mesh"
+pytest         # tests
