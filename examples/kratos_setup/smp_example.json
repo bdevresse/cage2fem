@@ -1,0 +1,79 @@
+{
+  "_comment": "Edit names/values to your model. Run with --info to see the bounding box.",
+  "submodelparts": [
+    {
+      "name": "DISPLACEMENT_Fixed",
+      "entities": "nodes",
+      "select": {
+        "plane": {
+          "axis": "x",
+          "value": "min"
+        }
+      }
+    },
+    {
+      "name": "DISPLACEMENT_Symmetry_Y",
+      "entities": "nodes",
+      "select": {
+        "all": [
+          {
+            "plane": {
+              "axis": "y",
+              "value": 0.0
+            }
+          },
+          {
+            "not": {
+              "submodelpart": "DISPLACEMENT_Fixed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "SurfaceLoad3D_Pressure",
+      "entities": "conditions",
+      "condition": "SurfaceLoadCondition3D3N",
+      "select": {
+        "plane": {
+          "axis": "x",
+          "value": "max"
+        }
+      }
+    },
+    {
+      "name": "PointLoad3D_Tip",
+      "entities": "conditions",
+      "condition": "PointLoadCondition3D1N",
+      "select": {
+        "sphere": {
+          "center": [
+            10.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.01
+        }
+      }
+    },
+    {
+      "name": "LineLoad3D_Edge",
+      "entities": "conditions",
+      "condition": "LineLoadCondition3D2N",
+      "select": {
+        "box": {
+          "min": [
+            null,
+            0.0,
+            1.0
+          ],
+          "max": [
+            null,
+            0.0,
+            1.0
+          ]
+        }
+      }
+    }
+  ]
+}

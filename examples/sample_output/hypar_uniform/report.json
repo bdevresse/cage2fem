@@ -1,0 +1,26 @@
+{
+ "n_nodes": 4225,
+ "n_elements": 8192,
+ "level": 3,
+ "quality": {
+  "min_angle": 43.838863372751824,
+  "max_angle": 90.00000000000162,
+  "min_area": 0.0019531249999999653,
+  "max_area": 0.0021216368146875684,
+  "edge_min": 0.06249999999999867,
+  "edge_mean": 0.07185645137230802,
+  "edge_max": 0.09023543187963372
+ },
+ "n_weak_cage_vertices": 0,
+ "conditioning": {
+  "n_fem": 4225,
+  "n_cage": 81,
+  "nnz_per_row_mean": 12.849467455621301,
+  "nnz_per_row_max": 16,
+  "nnz_per_col_mean": 670.2345679012345,
+  "sigma_min": 0.5513347502820851,
+  "sigma_max": 7.676140712644553,
+  "cond": 13.92283129027715,
+  "full_column_rank": true
+ }
+}
