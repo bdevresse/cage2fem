@@ -51,8 +51,8 @@ from subdivfe.mdpa import _name, write_mdpa  # noqa: E402
 from subdivfe.meshing import remesh_pymeshlab  # noqa: E402
 from subdivfe.meshio_simple import write_obj  # noqa: E402
 from subdivfe.regions import ClosedVolume, RegionError  # noqa: E402
-from subdivfe.solid import (SolidMeshError, tetrahedralize_tetgen,  # noqa: E402
-                            write_solid_outputs)
+from subdivfe.solid import (SolidMeshError, split_surface_tets,  # noqa: E402
+                            tetrahedralize_tetgen, write_solid_outputs)
 
 SMP_PREFIX = {"FIX": "DISPLACEMENT_FIXED_", "LOAD": "SURFACELOAD_"}
 LOAD_CONDITION = "SurfaceLoadCondition3D3N"
@@ -282,6 +282,8 @@ def run(a):
     if a.type == "solid":
         h = model.info["quality"]["edge_mean"] * a.tet_size
         X_tet, tets = tetrahedralize_tetgen(X, model.tris, max_volume=h ** 3 / (6 * 2 ** 0.5))
+        X_tet, tets, n_split = split_surface_tets(X_tet, tets)
+        print(f"[solid] split {n_split} tets that had all their nodes on the surface")
         sm = write_solid_outputs(model, X_tet, tets, aux, skin_condition=SURFACE_CONDITION,
                                  element=a.element or "SmallDisplacementElement3D4N")
         X = sm.positions(X)

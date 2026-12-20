@@ -21,6 +21,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
+from itertools import combinations
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -228,6 +229,53 @@ def tetrahedralize_tetgen(X, tris, min_ratio=1.5, min_dihedral=0.0, max_volume=N
         kw["maxvolume"] = float(max_volume)
     tg.tetrahedralize(**kw)
     return np.asarray(tg.node, dtype=float), np.asarray(tg.elem, dtype=np.int64)[:, :4]
+
+
+# ------------------------------------------------------------------ tets on the surface
+def split_surface_tets(X, tets):
+    """Remove tets whose 4 nodes all lie on the surface. Returns (X, tets, number of splits).
+
+    The shape of such a tet depends on the surface only. If the surface moves, e.g. in a
+    shape optimisation, a flat one can invert and no mesh motion of the inner nodes can
+    prevent it. An inner edge of the tet is split with a new inner node, which is pulled
+    inwards to the position with the best element quality. The surface is not changed."""
+    X = [np.asarray(x, dtype=float) for x in X]
+    vol = tet_volumes(np.array(X), np.asarray(tets))
+    T = [tuple(int(v) for v in (t if v_ > 0 else t[[0, 2, 1, 3]])) for t, v_ in zip(np.asarray(tets), vol)]
+    count = {}
+    for t in T:
+        for f in combinations(sorted(t), 3):
+            count[f] = count.get(f, 0) + 1
+    free = [f for f, c in count.items() if c == 1]
+    surface_nodes = {v for f in free for v in f}
+    surface_edges = {e for f in free for e in combinations(f, 2)}
+    alive = dict(enumerate(T))
+    n_split, next_id = 0, len(T)
+    for k in [k for k, t in alive.items() if surface_nodes.issuperset(t)]:
+        if k not in alive:                                   # already split with a neighbour
+            continue
+        best = None
+        for a, b in combinations(sorted(alive[k]), 2):
+            if (a, b) in surface_edges:
+                continue
+            ring = [i for i, t in alive.items() if a in t and b in t]
+            mid = 0.5 * (X[a] + X[b])
+            inwards = np.mean([X[v] for v in {v for i in ring for v in alive[i]} - {a, b}], axis=0) - mid
+            new = [tuple(len(X) if v == r else v for v in alive[i]) for i in ring for r in (a, b)]
+            for s in np.linspace(0.0, 1.5, 31):
+                nodes = np.array([[mid + s * inwards if v == len(X) else X[v] for v in t] for t in new])
+                q = tet_quality(nodes.reshape(-1, 3), np.arange(4 * len(new)).reshape(-1, 4)).min()
+                if best is None or q > best[0]:
+                    best = (q, mid + s * inwards, ring, new)
+        if best is None or best[0] <= 0.0:
+            continue                                         # cannot be improved, keep it
+        X.append(best[1])
+        for i in best[2]:
+            del alive[i]
+        alive.update(enumerate(best[3], next_id))
+        next_id += len(best[3])
+        n_split += 1
+    return np.array(X), np.array(list(alive.values()), dtype=np.int64), n_split
 
 
 # ------------------------------------------------------------------ attach

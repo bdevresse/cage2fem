@@ -48,6 +48,8 @@ Output in `models/<blend name>_<type>/`:
 * `<blend name>_shell.mdpa` or `<blend name>_solid.mdpa`: FE mesh with SubModelParts.
   A solid also has `Solid` (all elements) and `Skin` (surface nodes and `SurfaceCondition3D3N`). Its surface nodes come first,
   so node id *i+1* ↔ row *i* of `P` also holds here. `FIX_` volumes also select nodes inside the material.
+  Tets with all four nodes on the surface are split with an inner node. Otherwise a flat one could invert when the
+  surface moves in an optimization, and mesh motion could not prevent it.
 * `<blend name>_cage.mdpa`: control polygon with the same SubModelParts. They contain the control points whose limit position is inside
   the volume. `DISPLACEMENT_FIXED_<name>_INFLUENCE` contains every control point that moves at least one of the fixed FE nodes.
 * `<blend name>_bound_<name>.mdpa`: one for each `BOUND_` object.
