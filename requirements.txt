@@ -4,3 +4,4 @@ scipy
 pymeshlab      # automated isotropic remeshing (mode "remesh")
 meshio         # extra mesh formats for mode "from-mesh"
 pytest         # tests
+tetgen         # solid meshes (mesh_from_blender.py --type solid)

@@ -1,0 +1,13 @@
+{
+  "_comment": "SubModelParts by coordinates for the FE mesh of blender/t_joint.blend (shell or solid), see README",
+  "tolerance": 1e-3,
+  "submodelparts": [
+    {"name": "DISPLACEMENT_FIXED_Left",
+     "select": {"box": {"min": [-4.1, null, null], "max": [-3.6, null, null]}}},
+    {"name": "DISPLACEMENT_FIXED_Right",
+     "select": {"box": {"min": [3.6, null, null], "max": [4.1, null, null]}}},
+    {"name": "SURFACELOAD_Pressure", "entities": "conditions", "properties_id": 1,
+     "condition": "SurfaceLoadCondition3D3N",
+     "select": {"box": {"min": [null, null, 3.4], "max": [null, null, 3.8]}}}
+  ]
+}

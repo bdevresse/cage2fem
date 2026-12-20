@@ -1,7 +1,10 @@
 # Cage2FEM
 Automated pipeline for converting Blender subdivision control cages into finite element meshes on limit surfaces, with Kratos Multiphysics MDPA export and automated SubModelPart generation for boundary conditions and loading.
 
-For now, only triangular meshed shell surfaces are generated with `ShellThinElement3D3N` (`ShellThick…`, `…Corotational…` are also accepted).
+Two kinds of FE mesh can be generated:
+* **shell**: triangles with `ShellThinElement3D3N` (`ShellThick…`, `…Corotational…` are also accepted)
+* **solid**: tetrahedra with `SmallDisplacementElement3D4N` that fit the surface mesh exactly (closed cages only)
+
 This setup is for performing shape optimization with the control points as design variables, and the FEM model for analysis.
 The FE mesh lives on the limit surface and is tied to the cage by one sparse matrix
 
@@ -16,15 +19,80 @@ the optimization loop is `P`, `Pᵀ,` and Kratos.
 
 ## Install / requirements (see requirements.txt)
 * required: Python ≥ 3.9, `numpy`, `scipy`
-* optional: `pymeshlab` (automated remeshing), `meshio` (more mesh formats), `pytest`
-* Blender 4.5 for the cage scripts
+* optional: `pymeshlab` (automated remeshing), `meshio` (more mesh formats), `tetgen` (solid meshes), `pytest`
+* Blender for the cage scripts (tested with version 4.5)
+* tests: `python -m pytest tests` (the full-workflow tests are skipped if Blender is not found)
 
-[//]: # (* run scripts from this directory \(`python scripts/...`\); tests: `python -m pytest tests`)
+## Quick start
+
+```
+python mesh_from_blender.py t_joint_FIX_LOAD_BOUND --type shell
+python mesh_from_blender.py path/to/model.blend --type solid --h-ratio 0.1
+```
+This runs all the steps of the [workflow](#workflow) below and adds the SubModelParts, without a setup script per model.
+A name without a path is looked up in `blender/`. The objects in the Blender file are recognized by their name:
+
+| Blender object | Result |
+|---|---|
+| `Cage` | control polygon |
+| `FIX_<name>` (closed volume) | SubModelPart `DISPLACEMENT_FIXED_<name>`: all nodes inside |
+| `LOAD_<name>` (closed volume) | SubModelPart `SURFACELOAD_<name>`: `SurfaceLoadCondition3D3N` on all surface triangles inside |
+| `BOUND_<name>` (any surface) | its own mdpa, e.g. for design space limits; normals must point to the allowed side |
+
+For example, place a cylinder over an axle and name it `FIX_AXLE`. Modifiers of these objects are applied, also if they are hidden.
+
+> [!IMPORTANT]
+> Add these objects in **Object Mode**. In Edit Mode, Blender adds them to the cage mesh instead.
+
+Output in `models/<blend name>_<type>/`:
+* `<blend name>_shell.mdpa` or `<blend name>_solid.mdpa`: FE mesh with SubModelParts.
+  A solid also has `Solid` (all elements) and `Skin` (surface nodes and `SurfaceCondition3D3N`). Its surface nodes come first,
+  so node id *i+1* ↔ row *i* of `P` also holds here. `FIX_` volumes also select nodes inside the material.
+* `<blend name>_cage.mdpa`: control polygon with the same SubModelParts. They contain the control points whose limit position is inside
+  the volume. `DISPLACEMENT_FIXED_<name>_INFLUENCE` contains every control point that moves at least one of the fixed FE nodes.
+* `<blend name>_bound_<name>.mdpa`: one for each `BOUND_` object.
+* `aux/`: `P.npz`, `report.json` (mesh quality) and meshes for viewing.
+
+Useful options: `--h-ratio` or `--h` (element size), `--uniform LEVEL` (no remeshing), `--tet-size` (coarser or finer inside),
+`--blender` (path to Blender). See `python mesh_from_blender.py --help` for all of them.
+
+### Ways to create SubModelParts, with examples
+
+| | How | Example |
+|---|---|---|
+| **A** | Named objects in Blender, as above | `blender/t_joint_FIX_LOAD_BOUND.blend` |
+| **B** | By coordinates, with `--submodelparts` and `--submodelparts-cage` | `blender/t_joint.blend` and `examples/kratos_setup/t_joint_model/t_joint_submodelparts_*.json` |
+| **C** | `full_workflow.sh` with a Python setup script per model (shell only) | `examples/kratos_setup/*_model/*_mdpa_setup.py` |
+
+**A** (use `--type solid` for a solid):
+```
+python mesh_from_blender.py t_joint_FIX_LOAD_BOUND --type shell
+```
+**B** (the same config works for `--type solid`):
+```
+python mesh_from_blender.py t_joint --type shell \
+    --submodelparts examples/kratos_setup/t_joint_model/t_joint_submodelparts_fem.json \
+    --submodelparts-cage examples/kratos_setup/t_joint_model/t_joint_submodelparts_cage.json
+```
+* The control polygon has its own config, because its points lie outside the surface and often need a larger selection.
+* A config lists one entry per SubModelPart. `select` can be a `box`, `plane`, `sphere`, `cylinder` and more, also combined:
+  ```json
+  {"submodelparts": [
+    {"name": "DISPLACEMENT_FIXED_Left",
+     "select": {"box": {"min": [-4.1, null, null], "max": [-3.6, null, null]}}},
+    {"name": "SURFACELOAD_Pressure", "entities": "conditions", "properties_id": 1,
+     "condition": "SurfaceLoadCondition3D3N",
+     "select": {"box": {"min": [null, null, 3.4], "max": [null, null, 3.8]}}}
+  ]}
+  ```
+  The full format is described at the top of `examples/kratos_setup/mdpa_submodelparts.py`.
+* B also covers what A cannot do, such as point and line loads or planes. A and B can be combined, as long as the names differ.
+* To add SubModelParts to an existing mdpa without meshing again, run `mdpa_submodelparts.py model.mdpa -c config.json`.
 
 ## Workflow
 
 > [!NOTE]
-> A template for the full workflow is available in the shell script `full_workflow.sh` and can be run from the terminal.
+> The steps below can also be run one by one. A template is available in the shell script `full_workflow.sh` and can be run from the terminal.
 > You may create your own workflow by creating a copy first: `cp full_workflow.sh my_workflow.sh`
 
 ### 1. Modeling the cage in Blender (v4.5 supported)
@@ -138,7 +206,8 @@ Location convention: quad face → `s = 0`, (u,v) over the whole quad (u from ve
 > Limitations:
 > * no creases/semi-sharp edges
 > * no smooth corners (corners are sharp)
-> * triangles only in the FE mesh
+> * linear triangles and tetrahedra only in the FE mesh
+> * solid meshes only for closed cages
 
 <!--## Verification status
 Tested here (numpy/scipy only, 105 tests): refinement operator, limit evaluator (affine
