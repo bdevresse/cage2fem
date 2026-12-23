@@ -1,0 +1,12 @@
+{
+  "_comment": "SubModelParts by coordinates for the control polygon of blender/bici_frame.blend. The control points lie outside the surface, hence the larger radius at the tubes.",
+  "tolerance": 0.001,
+  "submodelparts": [
+    {"name": "DISPLACEMENT_FIXED_REAR_WHEEL", "select": {"cylinder": {"point": [0.0, -37.219, 2.47], "axis": [-1.0, 0.0, 0.0], "radius": 0.5, "on_surface": false, "axial_range": [-10, 10]}}},
+    {"name": "DISPLACEMENT_FIXED_AXLE_LEFT", "select": {"cylinder": {"point": [0.0, -21.909, 2.2555], "axis": [-1.0, 0.0, 0.0], "radius": 0.7, "on_surface": false, "axial_range": [-10, 0]}}},
+    {"name": "DISPLACEMENT_FIXED_AXLE_RIGHT", "select": {"cylinder": {"point": [0.0, -21.909, 2.2555], "axis": [-1.0, 0.0, 0.0], "radius": 0.7, "on_surface": false, "axial_range": [0, 10]}}},
+    {"name": "DISPLACEMENT_FIXED_STEERING_TUBE_TOP", "select": {"cylinder": {"point": [0.0, -5.35015, 18.6235], "axis": [0.0, -1.2941, 4.829], "radius": 1.5, "on_surface": false, "axial_range": [-0.5, 0.5]}}},
+    {"name": "DISPLACEMENT_FIXED_STEERING_TUBE_BOTTOM", "select": {"cylinder": {"point": [0.0, -4.0561, 13.794], "axis": [0.0, -1.2941, 4.829], "radius": 1.5, "on_surface": false, "axial_range": [-0.5, 0.5]}}},
+    {"name": "DISPLACEMENT_FIXED_SEATPOST", "select": {"cylinder": {"point": [0.0, -25.5005, 18.365], "axis": [0.0, -0.593, 2.18], "radius": 1.5, "on_surface": false, "axial_range": [-1.0, 1.0]}}}
+  ]
+}

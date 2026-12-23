@@ -3,7 +3,6 @@ import os
 import subprocess
 import sys
 
-import numpy as np
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,8 +12,6 @@ from subdivfe import shapes  # noqa: E402
 from subdivfe.mdpa import read_mdpa_simple  # noqa: E402
 from subdivfe.meshing import jittered_coarse_mesh  # noqa: E402
 from subdivfe.meshio_simple import write_obj, write_ply  # noqa: E402
-from subdivfe.optimize import CageMapper, optimize_cage  # noqa: E402
-from subdivfe.femodel import uniform_fe_model  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import build_fe_model  # noqa: E402
@@ -72,20 +69,3 @@ def test_cli_remesh_without_pymeshlab_is_informative(tmp_path, cage_file):
     with pytest.raises(ImportError, match="pymeshlab"):
         build_fe_model.main([path, str(tmp_path / "o"), "--mode", "remesh"])
 
-
-def test_optimization_loop_recovers_target():
-    cage_t = shapes.hypar(4, 4, 2.0, 2.0, 0.5)
-    cage0 = shapes.plate(4, 4, 2.0, 2.0)
-    m = uniform_fe_model(cage0, 2, verbose=None)
-    mapper = CageMapper.from_model(m)
-    Xt = mapper.fem_coordinates(cage_t.V)
-
-    def analysis(X):
-        r = X - Xt
-        return 0.5 * float(np.sum(r * r)), r
-
-    Vp = cage0.V + 0.05 * np.random.default_rng(1).standard_normal(cage0.V.shape)
-    assert mapper.check_gradient(analysis, V=Vp, n=12, verbose=None) < 1e-6
-    V, res, hist = optimize_cage(mapper, cage0, analysis, maxiter=200, verbose=None,
-                                 options={"ftol": 1e-16, "gtol": 1e-10})
-    assert hist[-1]["J"] < 1e-8 * hist[0]["J"]

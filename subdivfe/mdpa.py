@@ -155,6 +155,33 @@ def write_mdpa_solid(path, X, tets, n_surface, element="SmallDisplacementElement
             block(nm, nodes)
 
 
+def write_cage_mdpa(path, vertices, faces, properties_id=0):
+    """Write the control polygon as Kratos mdpa: nodes and Surface conditions.
+
+    The same format as ``blender/export_cage.py`` writes (which cannot import this package in
+    Blender's Python): node id = cage vertex index (0-based), triangles as
+    ``SurfaceCondition3D3N``, quads as ``SurfaceCondition3D4N``.
+    """
+    tris = [f for f in faces if len(f) == 3]
+    quads = [f for f in faces if len(f) == 4]
+    if len(tris) + len(quads) != len(faces):
+        raise ValueError("the cage has n-gons; only triangles and quads can be written to mdpa")
+    with open(path, "w") as fh:
+        fh.write("Begin ModelPartData\nEnd ModelPartData\n\n")
+        fh.write(f"Begin Properties {properties_id}\nEnd Properties\n\n")
+        fh.write("Begin Nodes\n")
+        fh.writelines(f"{i}      {float(x)}     {float(y)}     {float(z)}\n"
+                      for i, (x, y, z) in enumerate(vertices))
+        fh.write("End Nodes\n\n")
+        first = 1
+        for name, fl in (("SurfaceCondition3D3N", tris), ("SurfaceCondition3D4N", quads)):
+            fh.write(f"Begin Conditions {name}\n")
+            fh.writelines(f"{first + i}  {properties_id}  {' '.join(str(int(n)) for n in f)}\n"
+                          for i, f in enumerate(fl))
+            fh.write(f"End Conditions // {name}\n\n")
+            first += len(fl)
+
+
 def read_mdpa_simple(path):
     """Parse what ``write_mdpa`` writes. Returns dict(nodes, elements, element,
     submodelparts{name: {'nodes': [...], 'elements': [...]}})."""

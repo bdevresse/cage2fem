@@ -1,0 +1,17 @@
+{
+  "_comment": "SubModelParts for the FE mesh of cages/hypar.json. left, right, top and bottom are the vertex groups of the cage; they are in the mdpa already.",
+  "tolerance": 1e-3,
+  "submodelparts": [
+    {"name": "DISPLACEMENT_FIXED_Supports",
+     "select": {"any": [{"submodelpart": "left"}, {"submodelpart": "right"}]}},
+    {"name": "SURFACELOAD_Snow", "entities": "conditions", "properties_id": 1,
+     "condition": "SurfaceLoadCondition3D3N",
+     "select": {"box": {"min": [null, null, null], "max": [null, null, null]}}},
+    {"name": "LINELOAD_Top", "entities": "conditions", "properties_id": 1,
+     "condition": "LineLoadCondition3D2N",
+     "select": {"submodelpart": "top"}},
+    {"name": "POINTLOAD_Center", "entities": "conditions", "properties_id": 1,
+     "condition": "PointLoadCondition3D1N",
+     "select": {"sphere": {"center": [2.0, 2.0, 0.0], "radius": 0.025}}}
+  ]
+}

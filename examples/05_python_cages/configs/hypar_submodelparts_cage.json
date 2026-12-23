@@ -1,0 +1,8 @@
+{
+  "_comment": "SubModelParts for the control polygon of cages/hypar.json: the control points of the supported edges",
+  "tolerance": 1e-3,
+  "submodelparts": [
+    {"name": "DISPLACEMENT_FIXED_Supports",
+     "select": {"any": [{"plane": {"axis": "x", "value": "min"}}, {"plane": {"axis": "x", "value": "max"}}]}}
+  ]
+}

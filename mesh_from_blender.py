@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Blender file -> Kratos mdpa files (shell or solid), including SubModelParts.
+"""Blender file or cage .json -> Kratos mdpa files (shell or solid), including SubModelParts.
 
     python mesh_from_blender.py t_joint --type shell
     python mesh_from_blender.py path/to/t_joint.blend --type solid --h-ratio 0.1
+    python mesh_from_blender.py hypar --type shell --submodelparts config.json
 
 Objects in the Blender file (recognised by name):
     Cage           control polygon of the subdivision surface
@@ -15,9 +16,12 @@ Objects in the Blender file (recognised by name):
 SubModelParts can also be selected by coordinates, instead of or in addition to the objects:
     --submodelparts FILE.json         for the FE mesh
     --submodelparts-cage FILE.json    for the control polygon
-The format is described in examples/kratos_setup/mdpa_submodelparts.py.
+The format is described in scripts/mdpa_submodelparts.py.
 
-Output in models/<blend name>_<type>/:
+A cage .json (e.g. from subdivfe.shapes, see examples/05_python_cages) needs no Blender. It has
+no named objects, so its SubModelParts come from the configs and from its vertex groups.
+
+Output in models/<name>_<type>/:
     <name>_cage.mdpa             control polygon + SubModelParts (the control points whose
                                  limit surface point is inside the volume). For each FIX_ also
                                  <SubModelPart>_INFLUENCE: every control point that moves at
@@ -36,7 +40,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "scripts"), os.path.join(HERE, "examples", "kratos_setup")]
+sys.path[:0] = [HERE, os.path.join(HERE, "scripts")]
 
 import numpy as np  # noqa: E402
 
@@ -47,7 +51,7 @@ from subdivfe.cage import CageError  # noqa: E402
 from subdivfe.dense import DenseSurface  # noqa: E402
 from subdivfe.femodel import build_fe_model, uniform_fe_model  # noqa: E402
 from subdivfe.limit import LimitEvaluator  # noqa: E402
-from subdivfe.mdpa import _name, write_mdpa  # noqa: E402
+from subdivfe.mdpa import _name, write_cage_mdpa, write_mdpa  # noqa: E402
 from subdivfe.meshing import remesh_pymeshlab  # noqa: E402
 from subdivfe.meshio_simple import write_obj  # noqa: E402
 from subdivfe.regions import ClosedVolume, RegionError  # noqa: E402
@@ -66,7 +70,8 @@ class WorkflowError(Exception):
 def parse_args(argv):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("blend", help=".blend file, or just its name if it is in the blender/ folder")
+    ap.add_argument("blend", help=".blend file or cage .json, or just its name if it is in the "
+                                   "blender/ or examples/05_python_cages/cages/ folder")
     ap.add_argument("--type", choices=["shell", "solid"], required=True)
     ap.add_argument("--h-ratio", type=float, default=0.1,
                     help="FE edge length relative to the median cage edge (default 0.1)")
@@ -83,7 +88,7 @@ def parse_args(argv):
     ap.add_argument("--element", help="Kratos element (default ShellThinElement3D3N or "
                                       "SmallDisplacementElement3D4N)")
     ap.add_argument("--cage", default="Cage", help="name of the cage object (default Cage)")
-    ap.add_argument("--out", help="output folder (default models/<blend name>_<type>)")
+    ap.add_argument("--out", help="output folder (default models/<name>_<type>)")
     ap.add_argument("--blender", help="Blender executable (default: $BLENDER, the PATH, or "
                                       "~/Downloads/blender-*/blender)")
     a = ap.parse_args(argv)
@@ -92,12 +97,18 @@ def parse_args(argv):
     return a
 
 
+CAGE_DIR = os.path.join(HERE, "examples", "05_python_cages", "cages")
+
+
 def find_blend(arg):
-    for p in (arg, arg + ".blend", os.path.join(HERE, "blender", arg),
-              os.path.join(HERE, "blender", arg + ".blend")):
-        if p.endswith(".blend") and os.path.isfile(p):
-            return os.path.abspath(p)
-    raise WorkflowError(f"Blender file '{arg}' not found (also looked in {HERE}/blender)")
+    """The .blend file or cage .json to read: the path itself, or a name in blender/ or CAGE_DIR."""
+    for folder, ext in (("", ".blend"), ("", ".json"), (os.path.join(HERE, "blender"), ".blend"),
+                        (CAGE_DIR, ".json")):
+        for p in (os.path.join(folder, arg), os.path.join(folder, arg + ext)):
+            if p.endswith(ext) and os.path.isfile(p):
+                return os.path.abspath(p)
+    raise WorkflowError(f"no .blend or cage .json file '{arg}' found "
+                        f"(also looked in {HERE}/blender and {CAGE_DIR})")
 
 
 def find_blender(arg):
@@ -246,21 +257,31 @@ def build_surface(cage, a):
 
 def run(a):
     blend = find_blend(a.blend)
-    blender = find_blender(a.blender)
+    from_json = blend.endswith(".json")
+    blender = None if from_json else find_blender(a.blender)
     name = os.path.splitext(os.path.basename(blend))[0]
     out = os.path.abspath(a.out or os.path.join(HERE, "models", f"{name}_{a.type}"))
     aux = os.path.join(out, "aux")
     os.makedirs(aux, exist_ok=True)
 
     print(f"== 1/4 Reading {blend}")
-    run_blender(blender, "export_model.py", ["--cage", a.cage, "--outdir", aux], blend)
-    with open(os.path.join(aux, "parts.json")) as fh:
-        d = json.load(fh)
-    parts = d["parts"]
-    regions = read_regions(parts)
-    print(f"[parts] found {[p['object'] for p in parts] or 'no FIX_, LOAD_ or BOUND_ objects'}")
-    if d["ignored"]:
-        print(f"[parts] warning: ignored {d['ignored']} (name has no FIX_, LOAD_ or BOUND_ prefix)")
+    if from_json:
+        # a cage without Blender: no FIX_, LOAD_ or BOUND_ objects, SubModelParts only by config
+        parts, regions = [], []
+        cage = Cage.load(blend)
+        cage.save(os.path.join(aux, "cage.json"))
+        write_cage_mdpa(os.path.join(aux, "cage.mdpa"), cage.V, cage.faces)
+        print(f"[cage] {cage.nv} vertices, {cage.nf} faces, vertex groups "
+              f"{sorted(cage.vertex_groups) or 'none'}")
+    else:
+        run_blender(blender, "export_model.py", ["--cage", a.cage, "--outdir", aux], blend)
+        with open(os.path.join(aux, "parts.json")) as fh:
+            d = json.load(fh)
+        parts = d["parts"]
+        regions = read_regions(parts)
+        print(f"[parts] found {[p['object'] for p in parts] or 'no FIX_, LOAD_ or BOUND_ objects'}")
+        if d["ignored"]:
+            print(f"[parts] warning: ignored {d['ignored']} (name has no FIX_, LOAD_ or BOUND_ prefix)")
     fe_config = read_config(a.submodelparts, regions)
     cage_config = read_config(a.submodelparts_cage, regions)
     cage_json = os.path.join(aux, "cage.json")
@@ -269,11 +290,14 @@ def run(a):
         raise WorkflowError(f"a solid needs a closed cage, but '{a.cage}' has "
                             f"{len(cage.bedge)} open edges. Close it in Blender or use --type shell")
 
-    print("== 2/4 Comparing the limit surface with Blender")
-    ref = os.path.join(aux, "blender_limit.json")
-    run_blender(blender, "limit_reference.py", [cage_json, "--level", "3", "--out", ref])
-    if check_against_blender.main(cage_json, ref):
-        raise WorkflowError("the limit surface differs from Blender's, see above")
+    if from_json:
+        print("== 2/4 Comparison with Blender's limit surface skipped (cage from a .json file)")
+    else:
+        print("== 2/4 Comparing the limit surface with Blender")
+        ref = os.path.join(aux, "blender_limit.json")
+        run_blender(blender, "limit_reference.py", [cage_json, "--level", "3", "--out", ref])
+        if check_against_blender.main(cage_json, ref):
+            raise WorkflowError("the limit surface differs from Blender's, see above")
 
     print("== 3/4 Meshing")
     model = build_surface(cage, a)
