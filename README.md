@@ -195,5 +195,6 @@ python scripts/mdpa_submodelparts.py cage.mdpa -c submodelparts_cage.json -o mod
 > Limitations:
 > * no creases/semi-sharp edges
 > * no smooth corners (corners are sharp)
+> * cages may only contain triangular and quadrilateral faces (Kratos does not support higher n-gons)
 > * linear triangles and tetrahedra only in the FE mesh
 > * solid meshes only for closed cages
